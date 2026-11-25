@@ -111,7 +111,7 @@ def branding_context(request: Request) -> dict:
 templates = Jinja2Templates(directory=resource_path("templates"), context_processors=[branding_context])
 
 APP_TITLE = edition.APP_TITLE                 # the name people see; each edition's is set in edition.py
-APP_VERSION = "2.1.0"                         # keep the same as MyAppVersion in installer.iss and installer_attendance.iss
+APP_VERSION = "2.2.0"                         # keep the same as MyAppVersion in installer.iss and installer_attendance.iss
 APP_RELEASED = "November 2026"               # when this version came out (About page)
 APP_OWNER = edition.APP_OWNER                 # shown in every footer and on the About page
 SUPPORT_EMAIL = edition.SUPPORT_EMAIL         # where barangays send questions and problem reports
@@ -1372,6 +1372,41 @@ def show_dashboard(request: Request):
 def show_registration(request: Request):
     return render_registration(request)
 
+
+# ---- Returning-client quick fill (v2.2.0)
+# Registering is the Secretary's most frequent and slowest task, and most of its time is typing.
+# Many clients come back, so while he types a name the form lists matching past clients from the
+# attendance records; one click fills in the name and address and shows the age from the last visit
+# to check. Nothing is saved here and nothing is printed: it only reads the visits table.
+LOOKUP_MIN_CHARS = 2        # fewer letters would list half the barangay
+LOOKUP_MAX_RESULTS = 8
+LOOKUP_SCAN_LIMIT = 300     # newest matching visits read per lookup; plenty for one name
+
+
+@app.get("/clients/lookup", dependencies=[Depends(require("register"))])
+def lookup_returning_clients(q: str = ""):
+    text = clean_text(q, 100)
+    if len(text) < LOOKUP_MIN_CHARS:
+        return JSONResponse({"clients": []})
+    with SessionLocal() as db:
+        rows = (db.query(Visit.citizen_name, Visit.address, Visit.age, Visit.created_at)
+                .filter(Visit.citizen_name.ilike(like_pattern(text), escape="\\"))
+                .order_by(Visit.created_at.desc())
+                .limit(LOOKUP_SCAN_LIMIT).all())
+    clients, index = [], {}
+    for name, address, age, created_at in rows:            # newest first, so the first of each is the latest
+        key = (" ".join((name or "").split()).lower(), " ".join((address or "").split()).lower())
+        if key in index:
+            index[key]["visits"] += 1
+            continue
+        if len(clients) == LOOKUP_MAX_RESULTS:
+            continue                                         # keep counting visits of the ones listed
+        entry = {"name": name or "", "address": address or "", "age": age,
+                 "last_visit": created_at.strftime("%b %d, %Y") if created_at else "", "visits": 1}
+        index[key] = entry
+        clients.append(entry)
+    return JSONResponse({"clients": clients})
+
 def queue_snapshot() -> dict:
     """Numbers for the Live Queue panel on the registration page."""
     
@@ -1780,6 +1815,16 @@ def clear_queue(request: Request):
         notify_display_update()
     return RedirectResponse(url="/queue_management", status_code=303)
 
+# The final statuses a visit can have (v2.2.0 adds "pending": served, but the client has not come back
+# for his papers). The Attendance correction may switch between all three.
+VISIT_STATUSES = {"completed": "Completed", "pending": "Pending", "no_show": "No-show"}
+
+
+def read_status_filter(status: str) -> str:
+    """The Attendance "Status" filter: one of VISIT_STATUSES, or "" for all."""
+    return status if status in VISIT_STATUSES else ""
+
+
 @app.get("/attendance", dependencies=[Depends(require("attendance"))])
 def show_attendance(
     request: Request,
@@ -1789,6 +1834,7 @@ def show_attendance(
     service_id: str = "",
     q: str = "",
     page: str = "1",
+    status: str = "",
 ):  
     message = request.session.pop("flash", None)      # "Record corrected." after an edit
     service_id_int = parse_optional_int(service_id)
@@ -1803,7 +1849,8 @@ def show_attendance(
         # gives one day, exactly like the print route's single-day case.)
         d_from, d_to = resolve_date_range(date_from, date_to)
 
-        base = apply_visit_filters(db.query(Visit), d_from, d_to, lane, service_id_int, q)
+        status = read_status_filter(status)
+        base = apply_visit_filters(db.query(Visit), d_from, d_to, lane, service_id_int, q, status)
 
         total_records = base.count()                                   # count BEFORE offset/limit
         page = parse_optional_int(page) or 1
@@ -1834,6 +1881,8 @@ def show_attendance(
             "lane": lane,
             "service_id": service_id_int,
             "search": q,
+            "status": status,
+            "visit_statuses": VISIT_STATUSES,
             "page": page,
             "total_pages": total_pages,
             "total_records": total_records,
@@ -1845,15 +1894,19 @@ def show_attendance(
     return response
 
 # ---- Correcting a saved visit (v2.1.0, asked for by the Barangay 2 secretary)
-# Only what was TYPED at registration can be corrected: the name, age, address and service.
-# The ticket number, the lane, the times and the status are what happened, so they stay locked.
+# What was TYPED at registration can be corrected: the name, age, address and service.
+# v2.2.0: the status too (Completed, Pending or No-show). A client who was served but left his
+# papers and did not come back is marked Pending, then Completed again when he returns.
+# The ticket number, the lane and the times are what happened, so they stay locked: the time out
+# does not change when the status does.
 # Every correction writes one audit line with the old and the new value.
 BACK_QUERY = re.compile(r"[A-Za-z0-9_=&%+.\-]{0,400}")     # the Attendance filters to return to
 
 
 @app.post("/attendance/edit/{visit_id}", dependencies=[Depends(require("edit_attendance"))])
 def edit_attendance_record(request: Request, visit_id: int, citizen_name: str = Form(""), age: str = Form(""),
-                           address: str = Form(""), service_id: str = Form(""), back: str = Form("")):
+                           address: str = Form(""), service_id: str = Form(""), final_status: str = Form(""),
+                           back: str = Form("")):
     back_url = "/attendance" + (f"?{back}" if back and BACK_QUERY.fullmatch(back) else "")
 
     def answer(ok: bool, text_: str):
@@ -1877,6 +1930,8 @@ def edit_attendance_record(request: Request, visit_id: int, citizen_name: str = 
             return answer(False, f"Please enter the age in years (a number from 0 to {MAX_AGE}). Nothing was changed.")
         if addr is None and visit.address:
             return answer(False, "Please enter the client's address (Purok / Street). Nothing was changed.")
+        if final_status and final_status not in VISIT_STATUSES:
+            return answer(False, "Choose Completed, Pending or No-show. Nothing was changed.")
         if sid is None:
             sid = visit.service_id                  # no choice sent: keep the saved service
         if sid != visit.service_id:
@@ -1894,6 +1949,10 @@ def edit_attendance_record(request: Request, visit_id: int, citizen_name: str = 
         if (visit.address or None) != addr:
             changes.append(f'address "{visit.address or ""}" -> "{addr}"')
             visit.address = addr
+        if final_status and final_status != visit.final_status:      # empty = keep the saved status
+            old = VISIT_STATUSES.get(visit.final_status, visit.final_status or "(none)")
+            changes.append(f'status {old} -> {VISIT_STATUSES[final_status]}')
+            visit.final_status = final_status                        # the times stay as recorded
         ticket, day = visit.ticket_number, visit.created_at
         if changes:
             db.commit()
@@ -1923,8 +1982,8 @@ def range_label(d_from, d_to):
         return fmt(d_from)                     # e.g. "Oct 24, 2026"
     return f"{fmt(d_from)} to {fmt(d_to)}"     # e.g. "Oct 24, 2026 to Oct 30, 2026"
 
-def apply_visit_filters(query, d_from, d_to, lane, service_id, q):
-    """Use this in BOTH /attendance and /attendance/print so they never disagree."""
+def apply_visit_filters(query, d_from, d_to, lane, service_id, q, status=""):
+    """Use this in /attendance, /attendance/print and /attendance/export so they never disagree."""
     start_dt = datetime.combine(d_from, time.min)   # d_from 00:00:00.000000
     end_dt = datetime.combine(d_to, time.max)        # d_to   23:59:59.999999
     query = query.filter(Visit.created_at >= start_dt, Visit.created_at <= end_dt)
@@ -1933,6 +1992,8 @@ def apply_visit_filters(query, d_from, d_to, lane, service_id, q):
         query = query.filter(Visit.lane == lane)
     if service_id:
         query = query.filter(Visit.service_id == service_id)
+    if status:
+        query = query.filter(Visit.final_status == status)
     if q:
         like = like_pattern(q)
         query = query.filter(Visit.ticket_number.ilike(like, escape="\\")
@@ -1945,7 +2006,8 @@ def like_pattern(q: str) -> str:
     return f"%{escaped}%"
 
 @app.get("/attendance/print", dependencies=[Depends(require("attendance"))])
-def attendance_print(request: Request, date_from: str = "", date_to: str = "", lane: str = "", service_id: str = "", q: str = ""):
+def attendance_print(request: Request, date_from: str = "", date_to: str = "", lane: str = "", service_id: str = "", q: str = "",
+                     status: str = ""):
     
     service_id_int = parse_optional_int(service_id)
     if service_id and parse_optional_int(service_id) is None:
@@ -1956,13 +2018,16 @@ def attendance_print(request: Request, date_from: str = "", date_to: str = "", l
     try:
         d_from, d_to = resolve_date_range(date_from, date_to)
         
-        base = apply_visit_filters(db.query(Visit), d_from, d_to, lane, service_id_int, q)
+        status = read_status_filter(status)
+        base = apply_visit_filters(db.query(Visit), d_from, d_to, lane, service_id_int, q, status)
         
         completed = base.filter(Visit.final_status == "completed").count()
+        pending = base.filter(Visit.final_status == "pending").count()
         no_show = base.filter(Visit.final_status == "no_show").count()
         stats = {
-            "issued": completed + no_show,
+            "issued": completed + pending + no_show,
             "completed": completed,
+            "pending": pending,
             "no_show": no_show
         }
         
@@ -1977,6 +2042,8 @@ def attendance_print(request: Request, date_from: str = "", date_to: str = "", l
             lane.title() if lane else "All Types",
             service.service_name if service else "All Services",
         ]
+        if status:
+            parts.append(VISIT_STATUSES[status])
         if q:
             parts.append(f'Search: "{q}"')
             
@@ -2015,7 +2082,7 @@ def sample_report() -> dict:
                 ("R-002", "Liza P. Ramos", "Purok 5", 25, "R", "Business Permit Inquiry", None, None, "no_show"),
             )]
     completed = sum(r.final_status == "completed" for r in rows)
-    return {"stats": {"issued": len(rows), "completed": completed, "no_show": len(rows) - completed},
+    return {"stats": {"issued": len(rows), "completed": completed, "pending": 0, "no_show": len(rows) - completed},
             "rows": rows, "filters_text": "Test report with made-up visitors (nothing is saved)",
             "range_text": f"{today:%b %d, %Y}"}
         
@@ -2027,7 +2094,8 @@ def csv_safe(value) -> str:
 
 
 @app.get("/attendance/export", dependencies=[Depends(require("attendance"))])
-def attendance_export(request: Request, date_from: str = "", date_to: str = "", lane: str = "", service_id: str = "", q: str = ""):
+def attendance_export(request: Request, date_from: str = "", date_to: str = "", lane: str = "", service_id: str = "", q: str = "",
+                      status: str = ""):
     """Download the attendance table (same filters as the page) as a CSV file."""
     service_id_int = parse_optional_int(service_id)
     d_from, d_to = resolve_date_range(date_from, date_to)
@@ -2036,7 +2104,7 @@ def attendance_export(request: Request, date_from: str = "", date_to: str = "", 
         return RedirectResponse(str(request.url.remove_query_params("service_id")), status_code=303)
     db = SessionLocal()
     try:
-        rows = apply_visit_filters(db.query(Visit), d_from, d_to, lane, service_id_int, q) \
+        rows = apply_visit_filters(db.query(Visit), d_from, d_to, lane, service_id_int, q, read_status_filter(status)) \
             .order_by(Visit.created_at).all()
 
         buffer = io.StringIO()
@@ -2054,7 +2122,7 @@ def attendance_export(request: Request, date_from: str = "", date_to: str = "", 
                 csv_safe(v.service.service_name if v.service else "Removed service"),
                 v.called_at.strftime("%I:%M %p") if v.called_at else "",
                 v.completed_at.strftime("%I:%M %p") if v.completed_at else "",
-                (v.final_status or "").replace("_", " ").title(),
+                VISIT_STATUSES.get(v.final_status, (v.final_status or "").replace("_", " ").title()),
             ])
     finally:
         db.close()

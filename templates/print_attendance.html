@@ -91,7 +91,7 @@
 
         .cards {
             display: grid;
-            grid-template-columns: repeat(3, 1fr);
+            grid-template-columns: repeat(4, 1fr);
             gap: 12px;
             margin: 18px 0;
         }
@@ -153,8 +153,18 @@
             color: var(--muted);
         }
 
+        /* v2.2.0: Age, Type, Service, Time In and Time Out print in dark navy, not gray */
+        td.ink {
+            color: #1B2A4C;
+        }
+
         .st-completed {
             color: var(--green);
+            font-weight: 700;
+        }
+
+        .st-pending {
+            color: #1B2A4C;
             font-weight: 700;
         }
 
@@ -303,6 +313,10 @@
                 <div class="value">{{ stats.completed }}</div>
             </div>
             <div class="card">
+                <div class="label">PENDING</div>
+                <div class="value">{{ stats.pending }}</div>
+            </div>
+            <div class="card">
                 <div class="label">NO-SHOW</div>
                 <div class="value">{{ stats.no_show }}</div>
             </div>
@@ -330,13 +344,13 @@
                     <td><strong>{{ v.ticket_number }}</strong></td>
                     <td><strong>{{ v.citizen_name }}</strong></td>
                     <td class="addr">{{ v.address or '--' }}</td>
-                    <td class="muted">{{ '--' if v.age is none else v.age }}</td>
-                    <td class="muted">{% if v.lane == "P" %}Priority{% else %}Regular{% endif %}</td>
-                    <td class="muted">{{ v.service_label }}</td>
-                    <td class="muted nowrap">{{ v.called_at.strftime('%I:%M %p') if v.called_at else '--' }}</td>
-                    <td class="muted nowrap">{{ v.completed_at.strftime('%I:%M %p') if v.completed_at else '--' }}</td>
+                    <td class="ink">{{ '--' if v.age is none else v.age }}</td>
+                    <td class="ink">{% if v.lane == "P" %}Priority{% else %}Regular{% endif %}</td>
+                    <td class="ink">{{ v.service_label }}</td>
+                    <td class="ink nowrap">{{ v.called_at.strftime('%I:%M %p') if v.called_at else '--' }}</td>
+                    <td class="ink nowrap">{{ v.completed_at.strftime('%I:%M %p') if v.completed_at else '--' }}</td>
                     <td class="st-{{ v.final_status }}">
-                        {{ 'No-Show' if v.final_status == 'no_show' else 'Completed' }}
+                        {{ {'no_show': 'No-Show', 'pending': 'Pending'}.get(v.final_status, 'Completed') }}
                     </td>
                 </tr>
                 {% else %}

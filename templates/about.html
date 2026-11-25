@@ -226,8 +226,18 @@
 <section class="card">
     <h2 class="card-title">{{ icon('check', 22) }} What's New in Version {{ app_version }}</h2>
     <ul class="about-list">
-        <li>New in 2.1.0: a saved attendance record can be corrected (name, age, address and service). The
-            ticket number, times and status stay as recorded, and every correction is written to the audit log.</li>
+        <li>New in 2.2.0: returning clients. While a name is typed in Client Registration, matching past
+            clients are listed; one click fills in the name and address and shows the age from the last visit to
+            check.</li>
+        <li>New in 2.2.0: a Pending status for a client who was served but has not come back for his papers.
+            Attendance can switch a record between Completed, Pending and No-show (the times stay as recorded),
+            filter by status, and the printed report counts Pending.</li>
+        <li>New in 2.2.0: the Client Registration form keeps what was typed when another page is opened, until
+            the ticket is issued, the form is cleared, or the user signs out.</li>
+        <li>New in 2.2.0: on the printed attendance report, Age, Type, Service, Time In and Time Out are dark navy
+            (#1B2A4C) instead of gray, so they stay readable on any printer.</li>
+        <li>New in 2.1.0: a saved attendance record can be corrected (name, age, address and service), and every
+            correction is written to the audit log.</li>
         <li>New in 2.1.0: up to six logos. With 1 to 4 they are printed beside the header text; with 5 or 6, all
             of them are printed in one row above it.</li>
         <li>Each certificate can use the barangay's own design, loaded from a Word (.docx) file or a picture of

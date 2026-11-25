@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% from "_macros.html" import icon %}
 {#- The About page of the Attendance edition (main.py picks it when edition.IS_ATTENDANCE). The team,
-    contact and acknowledgements come from the Barangay Queuing and Attendance Management System
-    (version 1.0.1), in the layout of the Barangay System's About page. -#}
+contact and acknowledgements come from the Barangay Queuing and Attendance Management System
+(version 1.0.1), in the layout of the Barangay System's About page. -#}
 {% block title %}About{% endblock %}
 {% block page_title %}About{% endblock %}
 {% block description %}About {{ app_title }}{% endblock %}
@@ -52,7 +52,7 @@
         border-top: 1px solid var(--line);
     }
 
-    .sys-list > div {
+    .sys-list>div {
         display: grid;
         grid-template-columns: minmax(150px, 220px) 1fr;
         gap: 4px 16px;
@@ -81,7 +81,7 @@
     }
 
     @media (max-width: 560px) {
-        .sys-list > div {
+        .sys-list>div {
             grid-template-columns: 1fr;
         }
     }
@@ -106,7 +106,7 @@
     }
 
     .help-list summary,
-    .about-fold > summary {
+    .about-fold>summary {
         cursor: pointer;
         font-weight: 700;
         color: var(--text);
@@ -141,12 +141,12 @@
     }
 
     /* ---- Terms and licenses (folded) ---- */
-    .about-fold > summary {
+    .about-fold>summary {
         font-size: 18px;
         font-weight: 800;
     }
 
-    .about-fold[open] > summary {
+    .about-fold[open]>summary {
         margin-bottom: 12px;
     }
 
@@ -224,7 +224,8 @@
     }
 
     .team-email {
-        margin-top: auto;              /* every card's email lines up at the bottom */
+        margin-top: auto;
+        /* every card's email lines up at the bottom */
         display: inline-flex;
         align-items: center;
         gap: 8px;
@@ -314,6 +315,10 @@
             the printed report and the download. They are never printed on the queue slip or shown on the
             display.</li>
         <li>If a visitor aged 60 or older is put in the Regular lane, a reminder suggests the Priority lane.</li>
+        <li>Attendance records can be marked Completed, Pending or No-show; the print report counts Pending and uses
+            dark ink.</li>
+        <li>Client Registration lists returning clients as you type and keeps what you typed when you open another page.
+        </li>
     </ul>
 </section>
 
@@ -331,7 +336,8 @@
         {% endfor %}
     </dl>
     <div class="sys-actions">
-        <button type="button" class="btn btn-primary" id="copy-details">{{ icon('clipboard', 18) }} Copy details</button>
+        <button type="button" class="btn btn-primary" id="copy-details">{{ icon('clipboard', 18) }} Copy
+            details</button>
         <a class="btn btn-outline" href="/maintenance">{{ icon('database', 18) }} Backups and printer</a>
         <span class="hint" id="copy-status" role="status"></span>
     </div>
@@ -347,7 +353,8 @@
                 <a class="about-link" href="/maintenance">Maintenance</a>, choose the printer under Receipt printer,
                 and press <strong>Print test slip</strong>. An inkjet or laser printer cannot print slips as a
                 thermal printer: choose <strong>Regular printer</strong> there, and a print window opens for each
-                slip.</p>
+                slip.
+            </p>
         </details>
         <details>
             <summary>I forgot my password</summary>
@@ -448,8 +455,9 @@
     </div>
     <div class="contact-row">
         <span class="label">GitHub</span>
-        <a class="about-link" href="https://github.com/mathW1zzard/barangay-queue-management-system-barangay-4-san-mateo-"
-            target="_blank" rel="noopener noreferrer">github.com/mathW1zzard/barangay-queue-management-system</a>
+        <a class="about-link"
+            href="https://github.com/mathW1zzard/barangay-queue-management-system-barangay-4-san-mateo-" target="_blank"
+            rel="noopener noreferrer">github.com/mathW1zzard/barangay-queue-management-system</a>
     </div>
 </section>
 

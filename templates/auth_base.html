@@ -22,5 +22,8 @@
         {% block body %}{% endblock %}
     </main>
     <script src="/static/app.js"></script>
+    {#- v2.2.0: a sign-in page means the session ended (sign-out, automatic sign-out, or first run), so the
+        Client Registration draft kept in this window is wiped: a client's details never wait for the next person -#}
+    <script>try { sessionStorage.removeItem('bqs.registerDraft.v1'); } catch (e) { /* storage off */ }</script>
 </body>
 </html>

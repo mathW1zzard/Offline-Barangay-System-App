@@ -1188,6 +1188,12 @@ tbody tr:hover .empty-row {
     color: var(--red-ink);
 }
 
+/* v2.2.0: served, but the client has not come back for his papers */
+.badge-pending {
+    background: var(--amber-tint);
+    color: var(--amber-ink);
+}
+
 .badge-active {
     background: var(--green-tint);
     color: var(--green-ink);
@@ -3651,7 +3657,7 @@ fieldset.field legend {
 }
 
 .filters-attendance {
-    --filter-cols: 9.5rem 9.5rem minmax(0, 9rem) minmax(0, 14rem) minmax(14rem, 1fr);
+    --filter-cols: 9.5rem 9.5rem minmax(0, 9rem) minmax(0, 13rem) minmax(0, 9rem) minmax(12rem, 1fr);
 }
 
 .filters-audit {
@@ -4184,4 +4190,83 @@ tr.is-off .cell-primary {
 
 .link-button:hover {
     text-decoration: underline;
+}
+
+
+/* ---------------------------------------------------------------- returning-client quick fill (v2.2.0) */
+.qf-field {
+    position: relative;
+}
+
+.qf-list {
+    position: absolute;
+    top: calc(100% - 4px);
+    left: 0;
+    right: 0;
+    z-index: 30;
+    margin: 0;
+    padding: 4px;
+    list-style: none;
+    max-height: 18rem;
+    overflow-y: auto;
+    background: var(--card);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-btn);
+    box-shadow: var(--shadow-modal);
+}
+
+.qf-list[hidden] {
+    display: none;
+}
+
+.qf-list li {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.qf-list li:hover,
+.qf-list li[aria-selected="true"] {
+    background: var(--orange-soft);
+}
+
+.qf-name {
+    font-weight: 700;
+    color: var(--heading);
+}
+
+.qf-sub {
+    font-size: 13px;
+    color: var(--muted);
+}
+
+.qf-hint {
+    margin: 0;
+}
+
+/* The age came from the last visit: outlined until it is checked or typed over */
+input.qf-check {
+    border-color: var(--amber);
+    box-shadow: 0 0 0 3px var(--amber-tint);
+}
+
+.qf-age-note {
+    margin: 0;
+    color: var(--amber-ink);
+    font-weight: 600;
+}
+
+.qf-age-note[hidden],
+.draft-note[hidden] {
+    display: none;
+}
+
+.draft-note {
+    margin: 0;
+    text-align: center;
+    color: var(--green-ink);
+    font-weight: 600;
 }

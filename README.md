@@ -20,7 +20,7 @@ The secretary registers each walk-in visitor, prints a numbered slip, and calls 
 
 Screenshots use a made-up barangay and made-up residents.
 
-**Current version:** 2.1.0 (November 2026)
+**Current version:** 2.2.0 (November 2026)
 
 ## Why it matters
 
@@ -39,6 +39,8 @@ This system replaces that with:
 
 **Queueing**
 - Priority and Regular lanes, with tickets numbered per lane (`P-001`, `R-014`) and reset each day
+- Returning clients: typing a name in Client Registration lists matching past clients; one click fills in the name and address and shows the last age to check
+- The registration form keeps what was typed when another page is opened, until the ticket is issued, the form is cleared or the user signs out
 - Call Next with a spoken announcement of the ticket number, from bundled audio clips, so no internet or speech engine is needed
 - Complete, Skip (and Recall later), and No-Show, with a clear end-of-day **Clear queue**
 - A **Now Serving** display screen that opens in its own window, for a second monitor or TV
@@ -55,8 +57,8 @@ This system replaces that with:
 - Issued documents are kept exactly as printed: reprint, void and reissue, add an OR number later, and download the history as a list
 
 **Records**
-- Attendance history with date range, client type, service and name, ticket or address search; a saved record's name, age, address or service can be corrected, with each correction in the audit log
-- Print view (with each client's address and age) and CSV export
+- Attendance history with date range, client type, service, status and name, ticket or address search; a saved record's name, age, address, service or status (Completed, Pending, No-show) can be corrected, with each correction in the audit log
+- Print view (with each client's address and age, counts of Completed, Pending and No-show; Age, Type, Service and the times print in dark navy, not gray) and CSV export
 - Dashboard with today's totals and service volume
 
 **Setup and administration**
